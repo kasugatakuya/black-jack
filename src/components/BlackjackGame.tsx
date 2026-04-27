@@ -291,27 +291,25 @@ export default function BlackjackGame() {
   const handleSplit = () => {
     if (!canSplit() || splitMode) return;
 
-    setSplit1Money(betMoney);
-    setSplit2Money(betMoney);
-    setTotalMoney((prev) => prev - betMoney);
-    setSplitMode(true);
-    setSplitPhase("split");
-
     // 最初のカードをスプリットに移動
     const firstCard = userCards[0];
     const secondCard = userCards[1];
 
     // スプリット側に新しいカードを配る
     const splitNewCard = drawCard();
-    if (splitNewCard) {
-      setSplitUserCards([firstCard, splitNewCard]);
-    }
+    if (!splitNewCard) return;
 
     // メイン側に新しいカードを配る
     const mainNewCard = drawCard();
-    if (mainNewCard) {
-      setUserCards([secondCard, mainNewCard]);
-    }
+    if (!mainNewCard) return;
+
+    setSplit1Money(betMoney);
+    setSplit2Money(betMoney);
+    setTotalMoney((prev) => prev - betMoney);
+    setSplitMode(true);
+    setSplitPhase("split");
+    setSplitUserCards([firstCard, splitNewCard]);
+    setUserCards([secondCard, mainNewCard]);
   };
 
   const cpPlay = (finalUserCards: Card[]) => {
@@ -335,37 +333,78 @@ export default function BlackjackGame() {
     }, 500);
   };
 
-  const determineResult = (finalUserCards: Card[], finalCpCards: Card[]) => {
-    const userSum = calculateSum(finalUserCards);
-    const cpSum = calculateSum(finalCpCards);
+  const judgeHand = (
+    handSum: { sum1: number; sum11: number },
+    cpBest: number,
+    bet: number,
+  ): { result: "win" | "lose" | "draw"; amount: number } => {
+    const handBest = handSum.sum11 <= 21 ? handSum.sum11 : handSum.sum1;
 
-    const userBest = userSum.sum11 <= 21 ? userSum.sum11 : userSum.sum1;
+    if (handBest > 21) {
+      return { result: "lose", amount: 0 };
+    } else if (cpBest > 21 || handBest > cpBest) {
+      return { result: "win", amount: bet * 2 };
+    } else if (handBest < cpBest) {
+      return { result: "lose", amount: 0 };
+    } else {
+      return { result: "draw", amount: bet };
+    }
+  };
+
+  const determineResult = (finalUserCards: Card[], finalCpCards: Card[]) => {
+    const cpSum = calculateSum(finalCpCards);
     const cpBest = cpSum.sum11 <= 21 ? cpSum.sum11 : cpSum.sum1;
 
-    let gameResult: GameResult;
-    let winAmount = 0;
+    let totalWinAmount = 0;
+    let finalResult: GameResult;
 
-    if (userBest > 21) {
-      gameResult = "lose";
-      winAmount = 0;
-    } else if (cpBest > 21) {
-      gameResult = "win";
-      winAmount = isBlackjack ? betMoney * 2.5 : betMoney * 2;
-    } else if (userBest > cpBest) {
-      gameResult = "win";
-      winAmount = isBlackjack ? betMoney * 2.5 : betMoney * 2;
-    } else if (userBest < cpBest) {
-      gameResult = "lose";
-      winAmount = 0;
+    if (splitMode) {
+      // スプリット時は両方のハンドを判定
+      const splitResult = judgeHand(
+        calculateSum(splitUserCards),
+        cpBest,
+        split1Money,
+      );
+      const mainResult = judgeHand(
+        calculateSum(finalUserCards),
+        cpBest,
+        split2Money,
+      );
+
+      totalWinAmount = splitResult.amount + mainResult.amount;
+
+      // 結果表示は総合的に判断
+      if (splitResult.result === "win" && mainResult.result === "win") {
+        finalResult = "win";
+      } else if (splitResult.result === "lose" && mainResult.result === "lose") {
+        finalResult = "lose";
+      } else {
+        finalResult = "draw";
+      }
     } else {
-      gameResult = "draw";
-      winAmount = betMoney;
+      // 通常時
+      const userSum = calculateSum(finalUserCards);
+      const userBest = userSum.sum11 <= 21 ? userSum.sum11 : userSum.sum1;
+
+      if (userBest > 21) {
+        finalResult = "lose";
+        totalWinAmount = 0;
+      } else if (cpBest > 21 || userBest > cpBest) {
+        finalResult = "win";
+        totalWinAmount = isBlackjack ? betMoney * 2.5 : betMoney * 2;
+      } else if (userBest < cpBest) {
+        finalResult = "lose";
+        totalWinAmount = 0;
+      } else {
+        finalResult = "draw";
+        totalWinAmount = betMoney;
+      }
     }
 
-    setResult(gameResult);
-    if (gameResult === "win") {
+    setResult(finalResult);
+    if (finalResult === "win") {
       setResultImage(WIN_IMAGES[Math.floor(Math.random() * WIN_IMAGES.length)]);
-    } else if (gameResult === "lose") {
+    } else if (finalResult === "lose") {
       setResultImage(
         LOSE_IMAGES[Math.floor(Math.random() * LOSE_IMAGES.length)],
       );
@@ -375,8 +414,10 @@ export default function BlackjackGame() {
       );
     }
 
-    setTotalMoney((prev) => prev + winAmount);
+    setTotalMoney((prev) => prev + totalWinAmount);
     setBetMoney(0);
+    setSplit1Money(0);
+    setSplit2Money(0);
     setGameEnded(true);
   };
 
