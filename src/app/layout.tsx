@@ -4,6 +4,9 @@ import './globals.css';
 export const metadata: Metadata = {
   title: 'BLACK JACK',
   description: 'ブラックジャックゲーム',
+  icons: {
+    icon: '/favicon.svg',
+  },
 };
 
 export default function RootLayout({
