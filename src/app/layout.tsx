@@ -83,10 +83,6 @@ export default function RootLayout({
           }}
         />
       </head>
-      <meta
-        name="google-site-verification"
-        content="r4vs5K6kyRpFbT2eQ3xlFxlQbUmRrk_8z6irkNv4HmM"
-      />
       <body>{children}</body>
     </html>
   );
